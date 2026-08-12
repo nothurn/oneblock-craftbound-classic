@@ -1,0 +1,30 @@
+{
+  "parent": "craftbound_oneblock:water_secured",
+  "display": {
+    "icon": {
+      "id": "minecraft:oak_sapling",
+      "count": 1
+    },
+    "title": {
+      "text": "Forest & Farming"
+    },
+    "description": {
+      "text": "Reach 500 generated OneBlocks and enter Forest & Farming."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

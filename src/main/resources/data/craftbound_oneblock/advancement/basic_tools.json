@@ -1,0 +1,30 @@
+{
+  "parent": "craftbound_oneblock:first_break",
+  "display": {
+    "icon": {
+      "id": "minecraft:wooden_axe",
+      "count": 1
+    },
+    "title": {
+      "text": "Basic Tools"
+    },
+    "description": {
+      "text": "Reach 25 generated OneBlocks."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

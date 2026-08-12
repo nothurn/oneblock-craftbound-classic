@@ -1,0 +1,30 @@
+{
+  "parent": "craftbound_oneblock:end_begins",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond",
+      "count": 1
+    },
+    "title": {
+      "text": "Endgame"
+    },
+    "description": {
+      "text": "Reach 28000 generated OneBlocks and enter Endgame."
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

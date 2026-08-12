@@ -1,0 +1,30 @@
+{
+  "parent": "craftbound_oneblock:basic_tools",
+  "display": {
+    "icon": {
+      "id": "minecraft:water_bucket",
+      "count": 1
+    },
+    "title": {
+      "text": "Water Secured"
+    },
+    "description": {
+      "text": "Reach 100 generated OneBlocks and unlock the water bucket milestone."
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

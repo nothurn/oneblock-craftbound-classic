@@ -1,0 +1,30 @@
+{
+  "parent": "craftbound_oneblock:stone_caves",
+  "display": {
+    "icon": {
+      "id": "minecraft:netherrack",
+      "count": 1
+    },
+    "title": {
+      "text": "Nether Reached"
+    },
+    "description": {
+      "text": "Reach 18000 generated OneBlocks and enter the Nether phase."
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "sends_telemetry_event": false
+}
