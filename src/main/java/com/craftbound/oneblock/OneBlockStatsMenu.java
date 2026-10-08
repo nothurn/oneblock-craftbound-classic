@@ -128,7 +128,7 @@ public final class OneBlockStatsMenu extends AbstractContainerMenu {
             case 0 -> OneBlockPhase.forCount(generatedCount).ordinal();
             case 1 -> (int)Math.min(generatedCount, 2147483647L);
             case 2 -> OneBlockMilestone.nextAfter(generatedCount).map(milestone -> (int)Math.min(milestone.threshold(), 2147483647L)).orElse(-1);
-            case 3 -> savedData.getVoidRemnant(this.player.getUUID()).isPresent() ? 1 : 0;
+            case 3 -> savedData.getActiveVoidRemnantCount(this.player.getUUID()) > 0 ? 1 : 0;
             case 4 -> Math.min(savedData.getDeathCount(), Integer.MAX_VALUE);
             case 5 -> (int)Math.min(savedData.getLifetimeGeneratedCount(), 2147483647L);
             case 6 -> (int)Math.min(savedData.getLongestNoDeathStreak(), 2147483647L);

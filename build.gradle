@@ -56,6 +56,13 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        worldTemplateServer {
+            server()
+            gameDirectory = project.file('run-world-template')
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
         // This run config launches GameTestServer and runs all registered gametests, then exits.
         // By default, the server will crash when no gametests are provided.
         // The gametest system is also enabled by default for other run configs under the /test command.
@@ -179,6 +186,17 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+def soulRemnantPolicyTest = tasks.register('soulRemnantPolicyTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs deterministic ring, timing, migration and countdown checks.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.craftbound.oneblock.SoulRemnantPolicyTest'
+}
+tasks.named('check') {
+    dependsOn soulRemnantPolicyTest
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.

@@ -1,5 +1,6 @@
 package com.craftbound.oneblock;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -52,12 +53,15 @@ public class OneBlockSavedData extends SavedData {
    private static final String LOG_GENERATED_COUNT_KEY = "GeneratedCount";
    private static final int MAX_EVENT_LOG_ENTRIES = 20;
    private static final String VOID_REMNANTS_KEY = "VoidRemnants";
+   private static final String REMNANT_ID_KEY = "Id";
    private static final String REMNANT_PLAYER_KEY = "Player";
    private static final String REMNANT_DIMENSION_KEY = "Dimension";
    private static final String REMNANT_POS_KEY = "Pos";
    private static final String REMNANT_ITEMS_KEY = "Items";
    private static final String REMNANT_ACTIVE_KEY = "Active";
    private static final String REMNANT_CREATED_GAME_TIME_KEY = "CreatedGameTime";
+   private static final String REMNANT_CREATED_EPOCH_MILLIS_KEY = "CreatedEpochMillis";
+   private static final String REMNANT_EXPIRES_EPOCH_MILLIS_KEY = "ExpiresEpochMillis";
    private static final String REMNANT_DECAY_STAGE_KEY = "DecayStage";
    private static final Factory<OneBlockSavedData> FACTORY = new Factory<>(OneBlockSavedData::new, OneBlockSavedData::load);
    private long generatedCount;
@@ -226,19 +230,27 @@ public class OneBlockSavedData extends SavedData {
                   }
                }
 
-               if (!items.isEmpty()) {
-                  data.voidRemnants
-                     .put(
-                        remnantTag.getUUID("Player"),
-                        new OneBlockSavedData.VoidRemnant(
-                           remnantTag.getString("Dimension"),
-                           BlockPos.of(remnantTag.getLong("Pos")),
-                           items,
-                           !remnantTag.contains("Active") || remnantTag.getBoolean("Active"),
-                           remnantTag.getLong("CreatedGameTime"),
-                           remnantTag.getInt("DecayStage")
-                        )
-                     );
+               if (!items.isEmpty() || remnantTag.getBoolean("Active")) {
+                   UUID ownerId = remnantTag.getUUID("Player");
+                   BlockPos pos = BlockPos.of(remnantTag.getLong("Pos"));
+                   long createdGameTime = remnantTag.getLong("CreatedGameTime");
+                   UUID remnantId = remnantTag.hasUUID("Id")
+                      ? remnantTag.getUUID("Id")
+                      : legacyRemnantId(ownerId, remnantTag.getString("Dimension"), pos, createdGameTime);
+                   data.voidRemnants.put(
+                      remnantId,
+                      new OneBlockSavedData.VoidRemnant(
+                         ownerId,
+                         remnantTag.getString("Dimension"),
+                         pos,
+                         items,
+                         !remnantTag.contains("Active") || remnantTag.getBoolean("Active"),
+                         createdGameTime,
+                         remnantTag.getLong("CreatedEpochMillis"),
+                         remnantTag.getLong("ExpiresEpochMillis"),
+                         remnantTag.getInt("DecayStage")
+                      )
+                   );
                }
             }
          }
@@ -314,11 +326,14 @@ public class OneBlockSavedData extends SavedData {
 
       for (Entry<UUID, OneBlockSavedData.VoidRemnant> entry : this.voidRemnants.entrySet()) {
          CompoundTag remnantTag = new CompoundTag();
-         remnantTag.putUUID("Player", entry.getKey());
+         remnantTag.putUUID("Id", entry.getKey());
+         remnantTag.putUUID("Player", entry.getValue().ownerId());
          remnantTag.putString("Dimension", entry.getValue().dimensionId());
          remnantTag.putLong("Pos", entry.getValue().pos().asLong());
          remnantTag.putBoolean("Active", entry.getValue().active());
          remnantTag.putLong("CreatedGameTime", entry.getValue().createdGameTime());
+         remnantTag.putLong("CreatedEpochMillis", entry.getValue().createdEpochMillis());
+         remnantTag.putLong("ExpiresEpochMillis", entry.getValue().expiresEpochMillis());
          remnantTag.putInt("DecayStage", entry.getValue().decayStage());
          ListTag itemList = new ListTag();
 
@@ -558,9 +573,19 @@ public class OneBlockSavedData extends SavedData {
       }
    }
 
-   public Optional<OneBlockSavedData.VoidRemnant> getVoidRemnant(UUID playerId) {
-      OneBlockSavedData.VoidRemnant remnant = this.voidRemnants.get(playerId);
+   public Optional<OneBlockSavedData.VoidRemnant> getVoidRemnant(UUID remnantId) {
+      OneBlockSavedData.VoidRemnant remnant = this.voidRemnants.get(remnantId);
       return remnant == null ? Optional.empty() : Optional.of(remnant.copy());
+   }
+
+   public Map<UUID, OneBlockSavedData.VoidRemnant> getVoidRemnantsForPlayer(UUID playerId) {
+      Map<UUID, OneBlockSavedData.VoidRemnant> remnants = new HashMap<>();
+      for (Entry<UUID, OneBlockSavedData.VoidRemnant> entry : this.voidRemnants.entrySet()) {
+         if (entry.getValue().ownerId().equals(playerId)) {
+            remnants.put(entry.getKey(), entry.getValue().copy());
+         }
+      }
+      return remnants;
    }
 
    public Map<UUID, OneBlockSavedData.VoidRemnant> getVoidRemnants() {
@@ -573,35 +598,81 @@ public class OneBlockSavedData extends SavedData {
       return remnants;
    }
 
-   public void setVoidRemnant(UUID playerId, String dimensionId, BlockPos pos, List<ItemStack> items, boolean active, long createdGameTime) {
+   public UUID addVoidRemnant(
+      UUID playerId,
+      String dimensionId,
+      BlockPos pos,
+      List<ItemStack> items,
+      long createdGameTime,
+      long createdEpochMillis,
+      long expiresEpochMillis
+   ) {
       List<ItemStack> storedItems = copyStacks(items);
       storedItems.removeIf(ItemStack::isEmpty);
       if (storedItems.isEmpty()) {
-         this.clearVoidRemnant(playerId);
-      } else {
-         this.voidRemnants.put(playerId, new OneBlockSavedData.VoidRemnant(dimensionId, pos.immutable(), storedItems, active, createdGameTime, 0));
-         this.setDirty();
+         throw new IllegalArgumentException("A soul remnant must contain at least one item");
       }
+
+      UUID remnantId;
+      do {
+         remnantId = UUID.randomUUID();
+      } while (this.voidRemnants.containsKey(remnantId));
+      this.voidRemnants.put(
+         remnantId,
+         new OneBlockSavedData.VoidRemnant(
+            playerId, dimensionId, pos.immutable(), storedItems, true, createdGameTime, createdEpochMillis, expiresEpochMillis, 0
+         )
+      );
+      this.setDirty();
+      return remnantId;
    }
 
-   public void updateVoidRemnantDecay(UUID playerId, List<ItemStack> remainingItems, int newStage) {
-      OneBlockSavedData.VoidRemnant remnant = this.voidRemnants.get(playerId);
+   public void updateVoidRemnantDecay(UUID remnantId, List<ItemStack> remainingItems, int newStage) {
+      OneBlockSavedData.VoidRemnant remnant = this.voidRemnants.get(remnantId);
       if (remnant != null) {
          List<ItemStack> storedItems = copyStacks(remainingItems);
          storedItems.removeIf(ItemStack::isEmpty);
          this.voidRemnants
             .put(
-               playerId,
-               new OneBlockSavedData.VoidRemnant(remnant.dimensionId(), remnant.pos(), storedItems, remnant.active(), remnant.createdGameTime(), newStage)
-            );
+               remnantId,
+               new OneBlockSavedData.VoidRemnant(
+                  remnant.ownerId(), remnant.dimensionId(), remnant.pos(), storedItems, remnant.active(), remnant.createdGameTime(),
+                  remnant.createdEpochMillis(), remnant.expiresEpochMillis(), newStage
+               )
+             );
          this.setDirty();
       }
    }
 
-   public void clearVoidRemnant(UUID playerId) {
-      if (this.voidRemnants.remove(playerId) != null) {
+   public void initializeVoidRemnantTimes(UUID remnantId, long createdEpochMillis, long expiresEpochMillis) {
+      OneBlockSavedData.VoidRemnant remnant = this.voidRemnants.get(remnantId);
+      if (remnant != null && (remnant.createdEpochMillis() <= 0L || remnant.expiresEpochMillis() <= 0L)) {
+         this.voidRemnants.put(
+            remnantId,
+            new OneBlockSavedData.VoidRemnant(
+               remnant.ownerId(), remnant.dimensionId(), remnant.pos(), remnant.items(), remnant.active(), remnant.createdGameTime(),
+               createdEpochMillis, expiresEpochMillis, remnant.decayStage()
+            )
+         );
          this.setDirty();
       }
+   }
+
+   public Optional<OneBlockSavedData.VoidRemnant> takeVoidRemnant(UUID remnantId) {
+      OneBlockSavedData.VoidRemnant removed = this.voidRemnants.remove(remnantId);
+      if (removed != null) {
+         this.setDirty();
+         return Optional.of(removed.copy());
+      }
+      return Optional.empty();
+   }
+
+   public int clearVoidRemnants(UUID playerId) {
+      int previousSize = this.voidRemnants.size();
+      this.voidRemnants.entrySet().removeIf(entry -> entry.getValue().ownerId().equals(playerId));
+      int removed = previousSize - this.voidRemnants.size();
+      if (removed > 0) this.setDirty();
+      return removed;
    }
 
    public void clearAllVoidRemnants() {
@@ -615,6 +686,14 @@ public class OneBlockSavedData extends SavedData {
       return this.voidRemnants.size();
    }
 
+   public int getActiveVoidRemnantCount(UUID playerId) {
+      int count = 0;
+      for (OneBlockSavedData.VoidRemnant remnant : this.voidRemnants.values()) {
+         if (remnant.ownerId().equals(playerId)) count++;
+      }
+      return count;
+   }
+
    private static List<ItemStack> copyStacks(List<ItemStack> stacks) {
       List<ItemStack> copies = new ArrayList<>();
 
@@ -625,7 +704,22 @@ public class OneBlockSavedData extends SavedData {
       return copies;
    }
 
-   public record VoidRemnant(String dimensionId, BlockPos pos, List<ItemStack> items, boolean active, long createdGameTime, int decayStage) {
+   private static UUID legacyRemnantId(UUID ownerId, String dimensionId, BlockPos pos, long createdGameTime) {
+      String identity = ownerId + "|" + dimensionId + "|" + pos.asLong() + "|" + createdGameTime;
+      return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8));
+   }
+
+   public record VoidRemnant(
+      UUID ownerId,
+      String dimensionId,
+      BlockPos pos,
+      List<ItemStack> items,
+      boolean active,
+      long createdGameTime,
+      long createdEpochMillis,
+      long expiresEpochMillis,
+      int decayStage
+   ) {
       public int itemCount() {
          int count = 0;
 
@@ -638,7 +732,8 @@ public class OneBlockSavedData extends SavedData {
 
       private OneBlockSavedData.VoidRemnant copy() {
          return new OneBlockSavedData.VoidRemnant(
-            this.dimensionId, this.pos, OneBlockSavedData.copyStacks(this.items), this.active, this.createdGameTime, this.decayStage
+            this.ownerId, this.dimensionId, this.pos, OneBlockSavedData.copyStacks(this.items), this.active, this.createdGameTime,
+            this.createdEpochMillis, this.expiresEpochMillis, this.decayStage
          );
       }
    }

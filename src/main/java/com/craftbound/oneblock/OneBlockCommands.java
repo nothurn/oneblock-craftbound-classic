@@ -167,6 +167,7 @@ public final class OneBlockCommands {
          } else {
             OneBlockSavedData.VoidRemnant value = remnant.get();
             source.sendSuccess(() -> statLine("Status: ", Component.literal("active").withStyle(ChatFormatting.AQUA)), false);
+            source.sendSuccess(() -> statLine("Active remnants: ", Component.literal(Integer.toString(OneBlockRemnants.getPlayerRemnantCount(player))).withStyle(ChatFormatting.YELLOW)), false);
             source.sendSuccess(
                () -> statLine(
                   "Location: ", Component.literal(value.pos().getX() + ", " + value.pos().getY() + ", " + value.pos().getZ()).withStyle(ChatFormatting.YELLOW)
@@ -175,6 +176,7 @@ public final class OneBlockCommands {
             );
             source.sendSuccess(() -> statLine("Stored items: ", Component.literal(Integer.toString(value.itemCount())).withStyle(ChatFormatting.YELLOW)), false);
             source.sendSuccess(() -> statLine("Decay stage: ", Component.literal(value.decayStage() + "/3").withStyle(ChatFormatting.YELLOW)), false);
+            source.sendSuccess(() -> statLine("Time remaining: ", Component.literal(OneBlockRemnants.remainingSeconds(value) + "s").withStyle(ChatFormatting.RED)), false);
             source.sendSuccess(() -> statLine("Recovery: ", Component.literal("Just get close to its location.").withStyle(ChatFormatting.GREEN)), false);
             return 1;
          }
@@ -374,7 +376,7 @@ public final class OneBlockCommands {
          () -> statLine("Active remnants: ", Component.literal(Integer.toString(data.getActiveVoidRemnantCount())).withStyle(ChatFormatting.YELLOW)), false
       );
       if (source.getEntity() instanceof ServerPlayer player) {
-         Optional<OneBlockSavedData.VoidRemnant> remnant = data.getVoidRemnant(player.getUUID());
+         Optional<OneBlockSavedData.VoidRemnant> remnant = OneBlockRemnants.getPlayerRemnant(player);
          source.sendSuccess(
             () -> statLine(
                "Your remnant: ",
@@ -397,8 +399,11 @@ public final class OneBlockCommands {
       }
 
       ServerPlayer player = source.getPlayerOrException();
-      OneBlockRemnants.forceCreate(player);
-      source.sendSuccess(() -> Component.literal("Created a test Soul Remnant near the OneBlock's height."), true);
+      if (!OneBlockRemnants.forceCreate(player)) {
+         source.sendFailure(Component.literal("No valid distant Soul Remnant position was found."));
+         return 0;
+      }
+      source.sendSuccess(() -> Component.literal("Created a test Soul Remnant 45-75 blocks from the OneBlock."), true);
       return 1;
    }
 
@@ -408,8 +413,8 @@ public final class OneBlockCommands {
       }
 
       ServerPlayer player = source.getPlayerOrException();
-      OneBlockRemnants.clearForPlayer(player);
-      source.sendSuccess(() -> Component.literal("Cleared your Soul Remnant."), true);
+      int removed = OneBlockRemnants.clearForPlayer(player);
+      source.sendSuccess(() -> Component.literal("Cleared " + removed + " Soul Remnant(s)."), true);
       return 1;
    }
 

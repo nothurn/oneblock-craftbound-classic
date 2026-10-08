@@ -192,13 +192,13 @@ public final class OneBlockConfig {
       private RemnantSettings(Builder builder) {
          builder.comment("Soul Remnant decay timing, measured in game ticks (20 ticks = 1 second) since creation.").push("remnant");
          this.decayStage1Ticks = builder.comment("Ticks after creation before common/replaceable materials (raw blocks, building materials) decay away.")
-            .defineInRange("decay_stage_1_ticks", 900L, 1L, Long.MAX_VALUE);
+             .defineInRange("decay_stage_1_ticks", 600L, 1L, Long.MAX_VALUE);
          this.decayStage2Ticks = builder.comment("Ticks after creation before tools and valuables decay away. Must be greater than decay_stage_1_ticks.")
-            .defineInRange("decay_stage_2_ticks", 3600L, 1L, Long.MAX_VALUE);
+             .defineInRange("decay_stage_2_ticks", 1200L, 1L, Long.MAX_VALUE);
          this.decayStage3Ticks = builder.comment(
                "Ticks after creation before worn armor decays and the marker disappears entirely. Must be greater than decay_stage_2_ticks."
             )
-            .defineInRange("decay_stage_3_ticks", 7200L, 1L, Long.MAX_VALUE);
+             .defineInRange("decay_stage_3_ticks", 1800L, 1L, Long.MAX_VALUE);
          builder.pop();
       }
    }

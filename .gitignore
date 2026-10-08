@@ -3,6 +3,7 @@ build/
 out/
 run/
 runs/
+run-world-template/
 repo/
 *.log
 *.class
